@@ -7,9 +7,23 @@ Custom card Lovelace per Home Assistant dedicata a Termogea.
 - griglia zone con stile Termogea
 - temperatura corrente e target
 - umidita (se esposta negli attributi climate)
-- toggle rapido ON/OFF
 - aumento/diminuzione setpoint
 - apertura `more-info` al tap sulla tile
+- pulsante **IN USO / ESCLUSA** per includere o escludere la zona dall'impianto
+
+### Il pulsante IN USO / ESCLUSA
+
+Non e' l'interruttore del riscaldamento: include o esclude la zona dalla
+configurazione Termogea. Una zona **ESCLUSA** resta spenta anche se qualcuno la
+accende dal termostato, perche' a ogni ciclo la policy la rimette a riposo, e
+torna a funzionare solo quando la si rimette **IN USO**.
+
+Per questo l'esclusione chiede conferma, mentre il reinserimento e' immediato.
+Per cambiare la temperatura adesso si usano i tasti `-` e `+`.
+
+Prima questo pulsante mostrava `ON` / `OFF` accanto ai tasti della temperatura e
+veniva scambiato per l'accensione della zona: chi lo toccava si ritrovava la
+stanza fredda senza capirne il motivo.
 
 ## Installazione con HACS
 
