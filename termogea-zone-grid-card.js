@@ -431,7 +431,15 @@ class TermogeaZoneGridCard extends HTMLElement {
           const presenceDetected = this._toBoolean(stateObj?.attributes?.presence_detected);
           const unavailable = !stateObj || stateObj.state === "unavailable";
           const toggleDisabled = unavailable || !zoneId;
-          const toggleLabel = configuredEnabled ? "ON" : "OFF";
+          // NON "ON"/"OFF": questo pulsante non accende la zona, la include o la
+          // esclude dall'impianto. Scritto ON accanto ai tasti - e + veniva preso
+          // per l'interruttore del riscaldamento, e chi lo toccava si ritrovava la
+          // stanza esclusa dalla configurazione senza capire perche'.
+          const toggleLabel = configuredEnabled ? "IN USO" : "ESCLUSA";
+          // Il nome finisce dentro un attributo: una virgoletta nel nome di zona
+          // spezzerebbe il markup del pulsante. La & va sostituita per prima,
+          // altrimenti riscriverebbe le entita' appena inserite.
+          const nameAttr = String(name).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
           const zoneDemandActive = zoneEnabled && this._isZoneDemanding(stateObj, activeSeason);
           const demandIcon = activeSeason === "summer" ? "mdi:snowflake" : "mdi:fire";
           const presenceBadge = presenceDetected
@@ -441,7 +449,7 @@ class TermogeaZoneGridCard extends HTMLElement {
             ? `<span class="zone-badge operation" title="${activeSeason === "summer" ? "Raffrescamento attivo" : "Riscaldamento attivo"}"><ha-icon icon="${demandIcon}"></ha-icon></span>`
             : "";
 
-          const toggleControl = `<button class="action toggle ${configuredEnabled ? "active" : ""}" data-action="toggle" data-entity="${entry.entity}" data-zone-id="${zoneId}" data-zone-enabled="${configuredEnabled}" title="${configuredEnabled ? "Disabilita zona (temperatura sicurezza)" : "Abilita zona"}" ${toggleDisabled ? "disabled" : ""}>
+          const toggleControl = `<button class="action toggle ${configuredEnabled ? "active" : ""}" data-action="toggle" data-entity="${entry.entity}" data-zone-id="${zoneId}" data-zone-enabled="${configuredEnabled}" title="${configuredEnabled ? "Escludi la zona dall'impianto: resta spenta finche' non la reinserisci" : "Reinserisci la zona nell'impianto"}" aria-label="${toggleLabel}: ${nameAttr}. ${configuredEnabled ? "Tocca per escludere la zona dall'impianto" : "Tocca per reinserirla nell'impianto"}" ${toggleDisabled ? "disabled" : ""}>
                   ${toggleLabel}
                 </button>`;
 
@@ -652,6 +660,17 @@ class TermogeaZoneGridCard extends HTMLElement {
           margin-left: auto;
           min-width: 58px;
           flex-shrink: 0;
+          /* Font piu' piccolo dei tasti - e +, perche' l'etichetta ora e' una
+             parola e non due lettere. A 11px bold "IN USO" misura circa 62px e
+             "ESCLUSA" circa 77px: la min-width a 80px li contiene entrambi, cosi'
+             il bottone non cambia larghezza passando da uno stato all'altro e la
+             riga non salta. Lo spazio in piu' lo cede margin-left:auto, non i
+             tasti della temperatura. */
+          min-width: 80px;
+          font-size: 11px;
+          letter-spacing: 0.3px;
+          white-space: nowrap;
+          text-align: center;
         }
         .action.toggle.active {
           color: #d9412e;
@@ -759,6 +778,24 @@ class TermogeaZoneGridCard extends HTMLElement {
           : this._toBoolean(enabledFromButton);
 
       if (zoneId) {
+        // Escludere una zona e' una modifica di configurazione che dura nel
+        // tempo: da quel momento la policy la rispegne a ogni ciclo, e chi prova
+        // ad accenderla dal termostato se la ritrova spenta poco dopo senza
+        // capire perche'. Un tocco solo non basta per una cosa del genere.
+        // Reinserirla invece non chiede conferma: e' l'azione che rimedia.
+        if (currentlyEnabled) {
+          const zoneName =
+            actionElement.closest(".zone")?.querySelector(".zone-name")?.textContent?.trim() ||
+            "questa zona";
+          const confirmed = window.confirm(
+            `Escludere «${zoneName}» dall'impianto?\n\n` +
+              "La zona resterà spenta finché non la reinserisci: non è lo spegnimento di adesso.\n" +
+              "Per cambiare la temperatura usa i tasti − e +."
+          );
+          if (!confirmed) {
+            return;
+          }
+        }
         Promise.resolve(
           this._hass.callService("termogea", "set_zone_enabled", {
             zone_id: zoneId,
@@ -767,8 +804,13 @@ class TermogeaZoneGridCard extends HTMLElement {
         )
           .then(() => this._schedulePostActionRefresh(this._entityIdsForCard()))
           .catch((err) => {
+            // Niente ripiego sul cambio di modo HVAC: l'utente ha appena
+            // confermato di voler escludere la zona dalla configurazione, che e'
+            // un'altra cosa. Accendere o spegnere il clima al posto suo gli
+            // darebbe un effetto che non ha chiesto, per giunta dopo un dialogo
+            // in cui gli si e' spiegato il contrario. Il ripiego resta per il
+            // caso in cui zoneId manchi del tutto (vedi sotto).
             console.error("Termogea zone enabled toggle failed", err);
-            return fallbackHvacToggle();
           });
         return;
       }
