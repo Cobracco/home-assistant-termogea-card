@@ -209,6 +209,71 @@ class TermogeaZoneGridCard extends HTMLElement {
     return this._hvacModes(stateObj).includes(String(mode).toLowerCase());
   }
 
+  // --- Ventola dei fancoil -------------------------------------------------
+  //
+  // Solo le zone servite da un fancoil espongono fan_modes: sulle radianti
+  // l'attributo non c'e' proprio, ed e' questo a decidere se il pulsante
+  // compare. Non si indovina dal nome della zona ne' dalle sue capacita':
+  // l'integrazione mappa il registro solo dove la centralina conferma che una
+  // ventola c'e', e quell'informazione arriva qui gia' pronta.
+
+  _fanModes(stateObj) {
+    const raw = stateObj?.attributes?.fan_modes;
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw
+      .map((item) => String(item).toLowerCase())
+      .filter((item) => item.length > 0);
+  }
+
+  _fanLabel(mode) {
+    // Le tre velocita' sulla centralina si chiamano 1, 2 e 3: i nomi di Home
+    // Assistant (low/medium/high) direbbero all'utente una cosa diversa da
+    // quella scritta sul pannello in corridoio.
+    const labels = { auto: "AUTO", low: "1", medium: "2", high: "3" };
+    const key = String(mode || "").toLowerCase();
+    if (labels[key]) {
+      return labels[key];
+    }
+    return key ? key.toUpperCase() : "--";
+  }
+
+  _nextFanMode(fanModes, current) {
+    if (fanModes.length === 0) {
+      return null;
+    }
+    const index = fanModes.indexOf(String(current || "").toLowerCase());
+    // Modo sconosciuto o non ancora letto: si riparte dal primo, che per questa
+    // integrazione e' "auto". Meglio portare a uno stato noto che tirare a
+    // indovinare da dove proseguire.
+    if (index < 0) {
+      return fanModes[0];
+    }
+    return fanModes[(index + 1) % fanModes.length];
+  }
+
+  _fanOverrideUntilLabel(stateObj) {
+    const raw = stateObj?.attributes?.fan_override_until;
+    if (!raw) {
+      return null;
+    }
+    const until = new Date(raw);
+    if (Number.isNaN(until.getTime())) {
+      return null;
+    }
+    return until.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+
+  _escapeAttr(value) {
+    // La & va sostituita per prima, o riscriverebbe le entita' appena inserite.
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
   _requestEntityRefresh(entityIds) {
     if (!this._hass || !Array.isArray(entityIds) || entityIds.length === 0) {
       return;
@@ -449,6 +514,34 @@ class TermogeaZoneGridCard extends HTMLElement {
             ? `<span class="zone-badge operation" title="${activeSeason === "summer" ? "Raffrescamento attivo" : "Riscaldamento attivo"}"><ha-icon icon="${demandIcon}"></ha-icon></span>`
             : "";
 
+          // Ventola: compare solo dove l'entita' dichiara dei modi, cioe' sui
+          // fancoil. Un tocco passa alla velocita' successiva e l'ultima
+          // riporta ad automatico, lo stesso giro del pannello della
+          // centralina. La velocita' scelta torna automatica da sola dopo
+          // un'ora, e finche' e' forzata il pulsante si colora: l'utente deve
+          // potersi accorgere a colpo d'occhio che quella non e' la normalita'.
+          const fanModes = this._fanModes(stateObj);
+          const fanMode = String(stateObj?.attributes?.fan_mode || "").toLowerCase();
+          const fanNext = this._nextFanMode(fanModes, fanMode);
+          const fanForced = fanMode.length > 0 && fanMode !== "auto";
+          // La scadenza si mostra solo se la ventola e' davvero forzata.
+          // L'integrazione azzera fan_override_until per conto suo, ma la
+          // velocita' la rilegge dalla centralina: se qualcuno rimette la
+          // ventola su automatico dal pannello in corridoio, dentro l'ora, qui
+          // arriva fan_mode=auto con la scadenza ancora scritta. Senza questo
+          // controllo il pulsante prometterebbe un rientro su una ventola che
+          // e' gia' rientrata.
+          const fanUntil = fanForced ? this._fanOverrideUntilLabel(stateObj) : null;
+          const fanTitle = fanUntil
+            ? `Ventola ${this._fanLabel(fanMode)} di ${name}, torna automatica alle ${fanUntil}. Tocca per ${this._fanLabel(fanNext)}`
+            : `Ventola ${this._fanLabel(fanMode)} di ${name}. Tocca per ${this._fanLabel(fanNext)}`;
+          const fanTitleAttr = this._escapeAttr(fanTitle);
+          const fanControl = fanModes.length === 0
+            ? ""
+            : `<button class="action fan ${fanForced ? "forced" : ""}" data-action="fan_cycle" data-entity="${entry.entity}" data-fan-next="${this._escapeAttr(fanNext || "")}" title="${fanTitleAttr}" aria-label="${fanTitleAttr}" ${unavailable ? "disabled" : ""}>
+                  <ha-icon icon="mdi:fan"></ha-icon><span>${this._fanLabel(fanMode)}</span>
+                </button>`;
+
           const toggleControl = `<button class="action toggle ${configuredEnabled ? "active" : ""}" data-action="toggle" data-entity="${entry.entity}" data-zone-id="${zoneId}" data-zone-enabled="${configuredEnabled}" title="${configuredEnabled ? "Escludi la zona dall'impianto: resta spenta finche' non la reinserisci" : "Reinserisci la zona nell'impianto"}" aria-label="${toggleLabel}: ${nameAttr}. ${configuredEnabled ? "Tocca per escludere la zona dall'impianto" : "Tocca per reinserirla nell'impianto"}" ${toggleDisabled ? "disabled" : ""}>
                   ${toggleLabel}
                 </button>`;
@@ -464,6 +557,7 @@ class TermogeaZoneGridCard extends HTMLElement {
               <div class="zone-actions">
                 <button class="action small" data-action="temp_down" data-entity="${entry.entity}" ${unavailable ? "disabled" : ""}>-</button>
                 <button class="action small" data-action="temp_up" data-entity="${entry.entity}" ${unavailable ? "disabled" : ""}>+</button>
+                ${fanControl}
                 ${toggleControl}
               </div>
             </div>
@@ -654,6 +748,39 @@ class TermogeaZoneGridCard extends HTMLElement {
           color: #333;
           width: 34px;
         }
+        .action.fan {
+          align-items: center;
+          background: rgba(255, 255, 255, 0.95);
+          color: #333;
+          display: inline-flex;
+          flex-shrink: 0;
+          gap: 2px;
+          justify-content: center;
+          /* Stessa misura in tutti e quattro gli stati, per la stessa ragione
+             del pulsante della zona qui sotto: "AUTO" e' piu' largo di "1", e
+             senza una larghezza fissa la riga si sposterebbe a ogni tocco,
+             proprio mentre l'utente sta toccando. 62px contengono "AUTO" a
+             11px bold piu' l'icona.
+             Stretto di proposito: con - + e il pulsante della zona la riga
+             deve stare dentro anche su una scheda da 300px, dove lo spazio
+             utile scende a 240px e gli altri tre ne prendono gia' 148 fra
+             larghezze e spazi. */
+          min-width: 62px;
+          font-size: 11px;
+          letter-spacing: 0.3px;
+          padding: 6px 7px;
+          white-space: nowrap;
+        }
+        .action.fan ha-icon {
+          --mdc-icon-size: 14px;
+          flex-shrink: 0;
+        }
+        .action.fan.forced {
+          /* Stesso rosso del pulsante zona attivo: in questa scheda significa
+             "stato scelto a mano, non quello di riposo". Qui dura un'ora e poi
+             se ne va da solo, ma intanto si deve vedere. */
+          color: #d9412e;
+        }
         .action.toggle {
           background: rgba(255, 255, 255, 0.95);
           color: #666;
@@ -815,6 +942,34 @@ class TermogeaZoneGridCard extends HTMLElement {
         return;
       }
       fallbackHvacToggle();
+      return;
+    }
+
+    if (action === "fan_cycle") {
+      // Il modo successivo e' gia' stato calcolato al render e messo
+      // nell'attributo: si rilegge da li' invece di ricalcolarlo, cosi' quel
+      // che parte e' esattamente quel che il pulsante prometteva quando
+      // l'utente l'ha toccato. Se nel frattempo lo stato e' cambiato, il
+      // ricalcolo manderebbe da un'altra parte senza che si veda.
+      const fanModes = this._fanModes(stateObj);
+      if (fanModes.length === 0) {
+        return;
+      }
+      const fromButton = String(actionElement.getAttribute("data-fan-next") || "").toLowerCase();
+      const next = fanModes.includes(fromButton)
+        ? fromButton
+        : this._nextFanMode(fanModes, stateObj?.attributes?.fan_mode);
+      if (!next) {
+        return;
+      }
+      Promise.resolve(
+        this._hass.callService("climate", "set_fan_mode", {
+          entity_id: entityId,
+          fan_mode: next,
+        })
+      )
+        .then(() => this._schedulePostActionRefresh(this._entityIdsForCard()))
+        .catch((err) => console.error("Termogea set_fan_mode failed", err));
       return;
     }
 

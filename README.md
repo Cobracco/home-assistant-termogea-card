@@ -10,6 +10,31 @@ Custom card Lovelace per Home Assistant dedicata a Termogea.
 - aumento/diminuzione setpoint
 - apertura `more-info` al tap sulla tile
 - pulsante **IN USO / ESCLUSA** per includere o escludere la zona dall'impianto
+- **velocita della ventola** sulle zone servite da un fancoil (vedi sotto)
+
+### Il pulsante della ventola
+
+Compare **solo sulle zone servite da un fancoil**: sono quelle la cui entita
+`climate` espone `fan_modes`. Le zone radianti non lo hanno, e la card non lo
+indovina dal nome ne' dalle capacita' della zona &mdash; l'integrazione mappa il
+registro della ventola solo dove la centralina conferma che una ventola c'e'.
+
+Un tocco passa alla velocita' successiva, e dall'ultima si torna ad automatico:
+`AUTO -> 1 -> 2 -> 3 -> AUTO`. E' lo stesso giro del pannello della centralina,
+e le etichette sono quelle scritte li': `1`, `2`, `3`, non i nomi interni di
+Home Assistant (`low`, `medium`, `high`).
+
+**La velocita' scelta torna automatica da sola dopo un'ora**, perche' e' cosi'
+che si comporta l'integrazione: una velocita' fissa e' quasi sempre una scelta
+per il momento, e dimenticarla accesa vuol dire tenere il fancoil al massimo per
+giorni. Finche' la ventola non e' su automatico il pulsante e' **rosso**, lo
+stesso colore che in questa card significa gia' "stato scelto a mano, non quello
+di riposo". L'ora esatta del rientro sta nel titolo del pulsante e
+nell'attributo `fan_override_until` dell'entita'.
+
+Il pulsante ha la stessa larghezza in tutti e quattro gli stati: `AUTO` e' piu'
+largo di `1`, e senza una misura fissa la riga dei comandi si sposterebbe
+proprio mentre la si sta toccando.
 
 ### Il pulsante IN USO / ESCLUSA
 
@@ -86,4 +111,5 @@ entities:
   - verde quando la policy zona e abilitata e `presence_detected` e attivo
 - Quando `presence_detected` e attivo, compare una icona persona sulla card zona.
 - Il toggle ON/OFF usa solo modalita HVAC realmente supportate dalla zona.
+- Il pulsante ventola compare solo se l'entita espone `fan_modes`, ed e disattivato quando l'entita non e disponibile. L'ordine del ciclo e quello dichiarato dall'entita stessa, non uno fisso nella card.
 - Se non vedi aggiornamenti, controlla in **Impostazioni -> Dashboard -> Risorse** che non ci siano duplicati tra `/local/...` e `/hacsfiles/home-assistant-termogea-card/...`.
