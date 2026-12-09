@@ -510,6 +510,18 @@ class TermogeaZoneGridCard extends HTMLElement {
           const presenceBadge = presenceDetected
             ? `<span class="zone-badge presence" title="Presenza rilevata"><ha-icon icon="mdi:account"></ha-icon></span>`
             : "";
+          // Porta della zona aperta (attributo door_open dell'integrazione,
+          // dalla 0.2.16): il simbolo compare subito, la zona si spegne solo se
+          // la porta resta aperta un minuto (policy_reason "door_open"). Le due
+          // fasi si distinguono: prima il simbolo e' chiaro, poi pieno.
+          const doorOpen = this._toBoolean(stateObj?.attributes?.door_open);
+          const doorPaused = String(stateObj?.attributes?.policy_reason || "") === "door_open";
+          const doorTitle = doorPaused
+            ? "Porta aperta: zona spenta finché non si chiude"
+            : "Porta aperta: se resta aperta un minuto la zona si spegne";
+          const doorBadge = doorOpen
+            ? `<span class="zone-badge door ${doorPaused ? "paused" : ""}" title="${doorTitle}" aria-label="${doorTitle}"><ha-icon icon="mdi:door-open"></ha-icon></span>`
+            : "";
           const operationBadge = zoneDemandActive
             ? `<span class="zone-badge operation" title="${activeSeason === "summer" ? "Raffrescamento attivo" : "Riscaldamento attivo"}"><ha-icon icon="${demandIcon}"></ha-icon></span>`
             : "";
@@ -550,7 +562,7 @@ class TermogeaZoneGridCard extends HTMLElement {
             <div class="zone ${isOn ? "on" : "off"} ${configuredEnabled ? "" : "zone-disabled"} ${activeSeason === "summer" ? "season-summer" : ""} ${unavailable ? "unavailable" : ""}" data-action="more_info" data-entity="${entry.entity}" tabindex="0" role="button">
               <div class="zone-head">
                 <div class="zone-name">${name}</div>
-                <div class="zone-badges">${operationBadge}${presenceBadge}</div>
+                <div class="zone-badges">${doorBadge}${operationBadge}${presenceBadge}</div>
               </div>
               <div class="zone-temp">${this._formatTemp(current)}<span class="unit">°C</span></div>
               <div class="zone-target">Target ${this._formatTemp(target)}°C${humidityPart}</div>
@@ -705,6 +717,15 @@ class TermogeaZoneGridCard extends HTMLElement {
         }
         .zone-badge.operation {
           background: rgba(255, 255, 255, 0.24);
+        }
+        .zone-badge.door {
+          background: rgba(255, 255, 255, 0.24);
+          box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+        }
+        .zone-badge.door.paused {
+          background: #c62828;
+          box-shadow: none;
+          color: #fff;
         }
         .zone-temp {
           font-size: 52px;
