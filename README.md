@@ -11,6 +11,7 @@ Custom card Lovelace per Home Assistant dedicata a Termogea.
 - apertura `more-info` al tap sulla tile
 - pulsante **IN USO / ESCLUSA** per includere o escludere la zona dall'impianto
 - **velocita della ventola** sulle zone servite da un fancoil (vedi sotto)
+- **simbolo della porta aperta** sulle zone con un sensore porta (vedi sotto)
 
 ### Il pulsante della ventola
 
@@ -35,6 +36,19 @@ nell'attributo `fan_override_until` dell'entita'.
 Il pulsante ha la stessa larghezza in tutti e quattro gli stati: `AUTO` e' piu'
 largo di `1`, e senza una misura fissa la riga dei comandi si sposterebbe
 proprio mentre la si sta toccando.
+
+### Il simbolo della porta aperta
+
+Sulle zone a cui l'integrazione (dalla 0.2.16) ha collegato un sensore porta,
+accanto alla fiamma e all'omino compare una **porta aperta** (`mdi:door-open`):
+
+- **contorno chiaro** appena la porta si apre: la zona e' ancora accesa, si
+  spegne se la porta resta aperta un minuto;
+- **rosso pieno** quando la zona e' spenta per la porta (`policy_reason:
+  door_open`), finche' la porta non si chiude.
+
+La card legge l'attributo `door_open` dell'entita' `climate`; con
+un'integrazione piu' vecchia l'attributo non c'e' e il simbolo non compare.
 
 ### Il pulsante IN USO / ESCLUSA
 
