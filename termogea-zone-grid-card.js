@@ -522,13 +522,14 @@ class TermogeaZoneGridCard extends HTMLElement {
           const doorBadge = doorOpen
             ? `<span class="zone-badge door ${doorPaused ? "paused" : ""}" title="${doorTitle}" aria-label="${doorTitle}"><ha-icon icon="mdi:door-open"></ha-icon></span>`
             : "";
-          // Zona spenta sulla centralina (stato "off" dell'entita' climate: e'
-          // il registro OnOff letto, non una deduzione). Prima la card restava
-          // arancione anche cosi', e "Target 18°C" la faceva sembrare
-          // regolata a 18 gradi: chi guardava la card pensava che scaldasse.
-          const zoneOff = !unavailable && stateObj?.state === "off";
-          const targetText = zoneOff
-            ? `Spenta${doorPaused ? " · porta aperta" : ""}${humidityPart}`
+          // Zona ferma per la porta aperta: grigia come una zona esclusa, e al
+          // posto del target "Esclusa · porta aperta". Solo per la porta: le
+          // zone spente per altri motivi (nessuno in casa, fasce) restano
+          // arancioni con il loro target, come sono sempre state. Prima la
+          // zona ferma per la porta restava arancione con "Target 18°C" e
+          // sembrava accesa.
+          const targetText = doorPaused
+            ? `Esclusa · porta aperta${humidityPart}`
             : `Target ${this._formatTemp(target)}°C${humidityPart}`;
           const operationBadge = zoneDemandActive
             ? `<span class="zone-badge operation" title="${activeSeason === "summer" ? "Raffrescamento attivo" : "Riscaldamento attivo"}"><ha-icon icon="${demandIcon}"></ha-icon></span>`
@@ -567,7 +568,7 @@ class TermogeaZoneGridCard extends HTMLElement {
                 </button>`;
 
           return `
-            <div class="zone ${isOn ? "on" : "off"} ${zoneOff ? "spenta" : ""} ${configuredEnabled ? "" : "zone-disabled"} ${activeSeason === "summer" ? "season-summer" : ""} ${unavailable ? "unavailable" : ""}" data-action="more_info" data-entity="${entry.entity}" tabindex="0" role="button">
+            <div class="zone ${isOn ? "on" : "off"} ${doorPaused ? "door-paused" : ""} ${configuredEnabled ? "" : "zone-disabled"} ${activeSeason === "summer" ? "season-summer" : ""} ${unavailable ? "unavailable" : ""}" data-action="more_info" data-entity="${entry.entity}" tabindex="0" role="button">
               <div class="zone-head">
                 <div class="zone-name">${name}</div>
                 <div class="zone-badges">${doorBadge}${operationBadge}${presenceBadge}</div>
@@ -677,7 +678,7 @@ class TermogeaZoneGridCard extends HTMLElement {
         .zone.season-summer {
           background: linear-gradient(165deg, #5bb8e8 0%, #2b7fc0 85%);
         }
-        .zone.spenta,
+        .zone.door-paused,
         .zone.zone-disabled {
           background: linear-gradient(165deg, #6b7280 0%, #374151 85%);
         }

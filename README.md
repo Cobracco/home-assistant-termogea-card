@@ -37,14 +37,16 @@ Il pulsante ha la stessa larghezza in tutti e quattro gli stati: `AUTO` e' piu'
 largo di `1`, e senza una misura fissa la riga dei comandi si sposterebbe
 proprio mentre la si sta toccando.
 
-### Zona spenta
+### Zona ferma per la porta aperta
 
-Una zona spenta sulla centralina (stato `off` dell'entita' `climate`) e'
-**grigia** e al posto del target mostra **Spenta** (con "porta aperta" se e' la
-porta ad averla spenta). Vale per ogni motivo: porta aperta, nessuno assegnato
-in casa, impianto spento, zona esclusa. Le zone escluse restano distinguibili
-dal pulsante **ESCLUSA**. Prima la zona spenta restava arancione e mostrava il
-setpoint di riposo ("Target 18°C"), e sembrava accesa.
+Quando l'integrazione spegne una zona perche' la porta e' rimasta aperta un
+minuto (`policy_reason: door_open`), la zona e' **grigia** come una zona esclusa
+e al posto del target mostra **Esclusa · porta aperta**. Alla chiusura della
+porta torna normale da sola: il pulsante IN USO / ESCLUSA non cambia.
+
+Le zone spente per altri motivi (nessuno in casa, impianto spento) restano
+arancioni con il loro target; grigie sono solo quelle escluse con il pulsante e
+quelle ferme per la porta.
 
 ### Il simbolo della porta aperta
 
